@@ -5,7 +5,7 @@ set -euo pipefail
 # slots are API_KEY2 .. API_KEY${NUM_KEYS}. Issuing one key per person means a
 # key can be revoked independently when someone leaves, without rotating
 # everyone else's key.
-NUM_KEYS=25
+NUM_KEYS=99
 
 # API_KEY is required; the rest are optional.
 if [ -z "${API_KEY:-}" ]; then
@@ -13,7 +13,7 @@ if [ -z "${API_KEY:-}" ]; then
     exit 1
 fi
 
-# Optional keys (API_KEY2 .. API_KEY20) may be unset or empty. In that case
+# Optional keys (API_KEY2 .. API_KEY${NUM_KEYS}) may be unset or empty. In that case
 # substitute an unguessable random sentinel so the corresponding
 # "Bearer <key>" comparison in nginx can never be satisfied by a real client
 # (in particular, a missing Authorization header is the empty string and must
@@ -30,7 +30,7 @@ gen_disabled_key() {
 #     ...
 #     if ($auth_ok = 0) { return 401 '{"error":"Unauthorized"}\n'; }
 #
-# Keeping this in the entrypoint (rather than 20 copies in the template) makes
+# Keeping this in the entrypoint (rather than ${NUM_KEYS} copies in the template) makes
 # the key count a single tunable above.
 auth_snippet=/tmp/nginx_auth.conf
 : > "$auth_snippet"

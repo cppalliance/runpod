@@ -8,7 +8,7 @@
 #   API_KEY   – the bearer token callers must supply
 #
 # Optional RunPod env vars (one key per person; revoke by removing it):
-#   API_KEY2 .. API_KEY20 – additional accepted bearer tokens (up to 20 total).
+#   API_KEY2 .. API_KEY99 – additional accepted bearer tokens (up to 99 total).
 #               Any unset/empty optional key is replaced with an unguessable
 #               random sentinel, so a missing or empty Authorization header
 #               can never authenticate. Leaving a key unset never breaks the
