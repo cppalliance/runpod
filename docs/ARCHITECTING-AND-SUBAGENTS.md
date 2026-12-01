@@ -330,5 +330,6 @@ use whichever fits, or several:
 
 - [platform.deepseek.com.md](platform.deepseek.com.md) — DeepSeek's hosted
   `deepseek-flash`, billed directly against a prepaid DeepSeek balance.
-- [openrouter.ai.md](openrouter.ai.md) — the same model through OpenRouter,
-  which can refill its own balance and cap spending per key.
+- [openrouter.ai.md](openrouter.ai.md) — DeepSeek Flash and Gemini Flash
+  through OpenRouter, which can refill its own balance and cap spending per
+  key.

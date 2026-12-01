@@ -1,8 +1,13 @@
-# DeepSeek Flash via OpenRouter (openrouter.ai)
+# DeepSeek Flash and Gemini Flash via OpenRouter (openrouter.ai)
 
-Adds `deepseek/deepseek-v4.1-flash`, reached through OpenRouter, as a new row in
-the `/model` picker, next to the pod's `deepseek-v4-pro` and the Claude models,
-so one Claude Code session can switch between them without restarting.
+Adds two models, reached through OpenRouter, as new rows in the `/model`
+picker: `deepseek/deepseek-v4.1-flash` and `google/gemini-3.8-flash`. They sit
+next to the pod's `deepseek-v4-pro` and the Claude models, so one Claude Code
+session can switch between them without restarting.
+
+The Alliance recommends Flash models for this: they are fast and cheap, and
+these two are the current recommendation from each vendor. Every other model is
+listed at [openrouter.ai/models](https://openrouter.ai/models).
 
 You need the working router from
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md) first.
@@ -46,7 +51,7 @@ entries already there:
       "url": "https://openrouter.ai/api",
       "apiKey": "YOUR_OPENROUTER_API_KEY",
       "auth": "bearer",
-      "models": ["deepseek/*"],
+      "models": ["deepseek/*", "google/*"],
       "sanitizeToolSchemas": true
     }
   ],
@@ -71,7 +76,7 @@ journalctl --user -u claude-router -n 5 --no-pager
 The output should include this line:
 
 ```
-  gateway   https://openrouter.ai/api  models: deepseek/* (bearer)
+  gateway   https://openrouter.ai/api  models: deepseek/*, google/* (bearer)
 ```
 
 If that line is missing or ends in `(x-api-key)`, your `router.mjs` is out of
@@ -83,7 +88,7 @@ curl -fsSL -o ~/.local/share/claude-router/router.mjs \
 systemctl --user restart claude-router
 ```
 
-## 3. Add the row to the picker
+## 3. Add the rows to the picker
 
 You need Claude Code 2.1.281 or newer (`claude --version`).
 
@@ -104,6 +109,12 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
         "behavesAs": "claude-sonnet-4-6"
       },
       {
+        "model": "google/gemini-3.8-flash[1m]",
+        "label": "Gemini Flash (OpenRouter)",
+        "description": "google/gemini-3.8-flash, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
         "model": "deepseek-v4-pro",
         "label": "DeepSeek V4 Pro (pod)",
         "description": "Self-hosted DeepSeek V4 Pro",
@@ -114,8 +125,8 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
 }
 ```
 
-- If you already have a `modelPicker` block, add only the OpenRouter entry to
-  its `options`.
+- If you already have a `modelPicker` block, add only the two OpenRouter
+  entries to its `options`.
 - If you have `ANTHROPIC_CUSTOM_MODEL_OPTION*` variables from
   [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it),
   delete them. The pod row above replaces them.
@@ -124,12 +135,14 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
 
 ## 4. Use it
 
-Restart Claude Code, run `/model`, and choose **DeepSeek Flash (OpenRouter)**.
+Restart Claude Code, run `/model`, and choose **DeepSeek Flash (OpenRouter)**
+or **Gemini Flash (OpenRouter)**.
 
-To test all three routes from a terminal:
+To test every route from a terminal:
 
 ```bash
-claude -p "Reply with exactly: openrouter-ok" --model deepseek/deepseek-v4.1-flash
+claude -p "Reply with exactly: deepseek-ok" --model deepseek/deepseek-v4.1-flash
+claude -p "Reply with exactly: gemini-ok" --model google/gemini-3.8-flash
 claude -p "Reply with exactly: pod-ok" --model deepseek-v4-pro
 claude -p "Reply with exactly: anthropic-ok" --model sonnet
 ```
@@ -137,11 +150,12 @@ claude -p "Reply with exactly: anthropic-ok" --model sonnet
 Each should print its `-ok` reply. To see where each request went:
 
 ```bash
-journalctl --user -u claude-router -n 3 --no-pager
+journalctl --user -u claude-router -n 4 --no-pager
 ```
 
 ```
 deepseek/deepseek-v4.1-flash -> openrouter 200 1631ms
+google/gemini-3.8-flash -> openrouter 200 1187ms
 deepseek-v4-pro -> pod 200 2067ms
 claude-sonnet-5 -> anthropic 200 1438ms
 ```
@@ -153,7 +167,13 @@ If the row is missing from `/model`, check your Claude Code version and that
 
 - Keep subagents (`CLAUDE_CODE_SUBAGENT_MODEL`) on the pod, which is already
   paid for. Use OpenRouter for them only when the pod is down.
-- If something behaves strangely on OpenRouter, switch back to the pod.
+- DeepSeek Flash is much cheaper than Gemini Flash: per million tokens, about
+  $0.05 in / $0.57 out against $0.83 in / $4.13 out (December 2026). Prefer
+  DeepSeek for long sessions.
+- If something behaves strangely on OpenRouter, switch to the other Flash
+  model or back to the pod.
+- To add another OpenRouter model later, add its vendor prefix to `models`
+  (e.g. `qwen/*`) and give it a picker row.
 - Spending is shown at [openrouter.ai/activity](https://openrouter.ai/activity),
   not in your Claude subscription.
 

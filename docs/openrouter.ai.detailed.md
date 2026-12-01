@@ -1,16 +1,42 @@
-# DeepSeek Flash via OpenRouter (openrouter.ai)
+# DeepSeek Flash and Gemini Flash via OpenRouter (openrouter.ai)
 
-Adds `deepseek/deepseek-v4.1-flash`, reached through OpenRouter, as a new row in
-the `/model` picker, next to the pod's `deepseek-v4-pro` and the Claude models,
-so one Claude Code session can switch between them without restarting.
+Adds two models, reached through OpenRouter, as new rows in the `/model`
+picker: `deepseek/deepseek-v4.1-flash` and `google/gemini-3.8-flash`. They sit
+next to the pod's `deepseek-v4-pro` and the Claude models, so one Claude Code
+session can switch between them without restarting.
 
 The router this page extends is built in
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md). Read that first
 if you have not — this page assumes a working router, a `deepseek-v4-pro` row in
 your picker, and the `env` block it describes.
 
-Unlike the pod, this model is somebody else's service, billed per token against
-OpenRouter credits that only you (or your organization) hold.
+Unlike the pod, these models are somebody else's service, billed per token
+against OpenRouter credits that only you (or your organization) hold.
+
+## Why these two models
+
+The Alliance recommends Flash-tier models here: fast, cheap, and good enough
+for most interactive work, with the pod's V4 Pro and the Claude models
+available for heavier lifting. Every model OpenRouter offers is listed at
+[openrouter.ai/models](https://openrouter.ai/models).
+
+- **DeepSeek V4.1 Flash** is DeepSeek's current Flash model and the obvious
+  pick in that family. It is also by far the cheaper of the two.
+- **Gemini 3.8 Flash** is the newest model in Google's Flash line, which Google
+  describes as its most capable Flash yet for coding and agentic work. It has a
+  1M-token window and supports tool calls, which Claude Code depends on. Google's
+  newer Gemini 4 models go by codenames (Hydrogen, Neon and so on) and cost
+  more; Gemini Omni Flash is a video model and cannot call tools.
+
+Having both from two different vendors also gives you a fallback when one of
+them is slow or misbehaving.
+
+Prices per million tokens on OpenRouter, December 2026:
+
+| Model | Input | Output | Context |
+| --- | --- | --- | --- |
+| `deepseek/deepseek-v4.1-flash` | $0.05 | $0.57 | 1,048,576 |
+| `google/gemini-3.8-flash` | $0.83 | $4.13 | 1,048,576 |
 
 ## Why OpenRouter
 
@@ -29,7 +55,7 @@ It also offers:
   draws from it, instead of a balance per person.
 
 The cost is an extra hop and a small routing markup, and that OpenRouter may
-serve the model from any of several providers unless you pin one.
+serve a model from any of several providers unless you pin one.
 
 ## 1. Get a key
 
@@ -58,7 +84,7 @@ others alone:
       "url": "https://openrouter.ai/api",
       "apiKey": "YOUR_OPENROUTER_API_KEY",
       "auth": "bearer",
-      "models": ["deepseek/*"],
+      "models": ["deepseek/*", "google/*"],
       "sanitizeToolSchemas": true
     }
   ],
@@ -72,22 +98,24 @@ others alone:
 The file holds more than one key now, so keep it readable only by you
 (`chmod 600 ~/.local/share/claude-router/config.json`).
 
-`deepseek/*` is a prefix match, the same rule `podModels` uses. OpenRouter names
-every model `vendor/model`, so it cannot collide with the pod's
+`deepseek/*` and `google/*` are prefix matches, the same rule `podModels`
+uses. OpenRouter names every model `vendor/model` — Gemini's vendor prefix is
+`google/`, not `gemini/` — so neither can collide with the pod's
 `deepseek-v4-pro` (and the pod is matched first anyway); other gateways are
-tried in the order they appear. Using `deepseek/*` rather than the one model ID
-is deliberate: adding another OpenRouter model later is a picker row and nothing
-else. Add `openai/*`, `qwen/*` or whatever else you want to reach the same way.
+tried in the order they appear. Using vendor prefixes rather than single model
+IDs is deliberate: switching to a newer Gemini or DeepSeek model later is a
+picker change and nothing else. Add `openai/*`, `qwen/*` or whatever else you
+want to reach the same way.
 
 Behind the scenes, the router drops the Anthropic credentials your session
 carries, sends the OpenRouter key as `Authorization: Bearer`, and forwards only
 the model names you listed. Your Claude subscription and its OAuth credentials
 never reach OpenRouter, and the OpenRouter key never reaches Anthropic.
 
-`sanitizeToolSchemas` works around a stricter validator upstream. DeepSeek is
-among the providers OpenRouter may route to, and it refuses some of the JSON
-Schema Claude Code uses to describe built-in tools; one bad tool fails the whole
-request:
+`sanitizeToolSchemas` works around stricter validators upstream. Neither
+DeepSeek nor Gemini accepts every JSON Schema feature that the Anthropic API
+does, and DeepSeek in particular refuses some of the schema Claude Code uses to
+describe built-in tools; one bad tool fails the whole request:
 
 ```
 400 Invalid schema for function 'Artifact':
@@ -99,7 +127,8 @@ With the flag on, the router strips length, pattern and range constraints from
 `tools[].input_schema` for this gateway only — the pod and Anthropic keep the
 schemas the client sent. Tools lose a little of the guidance that tells the model
 what a valid value looks like; they do not change shape, and Claude Code still
-checks arguments its own way.
+checks arguments its own way. The flag covers every model on the gateway, so
+both Flash models get it.
 
 (Optional) If your `router.mjs` is out of date, get a fresh copy. A router that
 predates `"auth"` sends the key as `x-api-key`, which OpenRouter rejects:
@@ -124,25 +153,31 @@ others you have configured:
 ```
 claude-router listening on http://127.0.0.1:8787
   pod       https://YOUR-POD-8000.proxy.runpod.net  models: deepseek-v4-pro
-  gateway   https://openrouter.ai/api  models: deepseek/* (bearer)
+  gateway   https://openrouter.ai/api  models: deepseek/*, google/* (bearer)
   anthropic https://api.anthropic.com (client credentials forwarded untouched)
 ```
 
 If it shows `(x-api-key)` instead of `(bearer)`, or no gateway line at all, your
 `router.mjs` is out of date — fetch it as above and restart.
 
-## 3. Add the row to the picker
+## 3. Add the rows to the picker
 
 `ANTHROPIC_CUSTOM_MODEL_OPTION` holds one model, so more than one custom model
 needs the `modelPicker` setting.
 
-If you already have a `modelPicker` block, add a new entry to its `options`:
+If you already have a `modelPicker` block, add two new entries to its `options`:
 
 ```json
 {
   "model": "deepseek/deepseek-v4.1-flash[1m]",
   "label": "DeepSeek Flash (OpenRouter)",
   "description": "deepseek/deepseek-v4.1-flash, billed to OpenRouter credits",
+  "behavesAs": "claude-sonnet-4-6"
+},
+{
+  "model": "google/gemini-3.8-flash[1m]",
+  "label": "Gemini Flash (OpenRouter)",
+  "description": "google/gemini-3.8-flash, billed to OpenRouter credits",
   "behavesAs": "claude-sonnet-4-6"
 }
 ```
@@ -166,6 +201,12 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
         "behavesAs": "claude-sonnet-4-6"
       },
       {
+        "model": "google/gemini-3.8-flash[1m]",
+        "label": "Gemini Flash (OpenRouter)",
+        "description": "google/gemini-3.8-flash, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
         "model": "deepseek-v4-pro",
         "label": "DeepSeek V4 Pro (pod)",
         "description": "Self-hosted DeepSeek V4 Pro",
@@ -177,18 +218,21 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
 ```
 
 `behavesAs` is what makes a row appear at all. Claude Code drops a picker row
-whose model its catalog does not know, and it knows neither of these; naming a
+whose model its catalog does not know, and it knows none of these; naming a
 model it does know lends that model's client-side handling — prompt profile,
 capability and effort defaults. It changes neither the label nor the model ID
-sent, so the router still sees `deepseek/deepseek-v4.1-flash` and
-`deepseek-v4-pro`. The Claude models chosen mirror DeepSeek's own mapping, where
-`claude-sonnet*` means Flash and `claude-opus*` means V4 Pro.
+sent, so the router still sees `deepseek/deepseek-v4.1-flash`,
+`google/gemini-3.8-flash` and `deepseek-v4-pro`. The Claude models chosen
+mirror DeepSeek's own mapping, where `claude-sonnet*` means Flash and
+`claude-opus*` means V4 Pro; Gemini Flash is the same tier, so it gets Sonnet
+too.
 
 Without it the row is simply absent, with nothing printed to say why — and a
 model that has no row is still reachable with `--model`, which makes the gap
 easy to miss.
 
-`[1m]` claims OpenRouter's 1,048,576-token window; Claude Code strips the suffix
+`[1m]` claims the 1,048,576-token window both Flash models have on OpenRouter;
+Claude Code strips the suffix
 before the ID goes upstream. Do not copy it to the pod row: the pod is a vLLM
 started with `--max-model-len 393216`, so claiming 1M there would overrun the
 server late in a long session.
@@ -201,12 +245,13 @@ so the rows are added after the built-in models.
 
 ## 4. Use it
 
-Restart Claude Code and run `/model`. **DeepSeek Flash (OpenRouter)** appears
-underneath the built-in models. If the row is missing, `behavesAs` is the first
+Restart Claude Code and run `/model`. **DeepSeek Flash (OpenRouter)** and
+**Gemini Flash (OpenRouter)** appear underneath the built-in models. If the row is missing, `behavesAs` is the first
 thing to check.
 
 ```bash
-claude -p "Reply with exactly: openrouter-ok" --model deepseek/deepseek-v4.1-flash
+claude -p "Reply with exactly: deepseek-ok" --model deepseek/deepseek-v4.1-flash
+claude -p "Reply with exactly: gemini-ok" --model google/gemini-3.8-flash
 claude -p "Reply with exactly: pod-ok" --model deepseek-v4-pro
 claude -p "Reply with exactly: anthropic-ok" --model sonnet
 ```
@@ -215,24 +260,30 @@ The router prints one line per request, so you can see where each went:
 
 ```
 deepseek/deepseek-v4.1-flash -> openrouter 200 1631ms
+google/gemini-3.8-flash -> openrouter 200 1187ms
 deepseek-v4-pro -> pod 200 2067ms
 claude-sonnet-5 -> anthropic 200 1438ms
 ```
 
 ## Notes
 
-**Provider routing.** OpenRouter serves this model from several hosts, each with
-its own price, latency and uptime, and you get whichever it picks unless you pin
-one on the model's OpenRouter page.
+**Provider routing.** OpenRouter can serve a model from several hosts, each
+with its own price, latency and uptime, and you get whichever it picks unless
+you pin one on the model's OpenRouter page.
+
+**Which to pick.** DeepSeek Flash costs a fraction of Gemini Flash, so it is the
+better default for long sessions. Gemini is the second opinion: a different
+vendor's model, useful when DeepSeek is slow or stuck on a problem.
 
 **Not a supported configuration.** OpenRouter's own Claude Code guide says the
 integration is "only guaranteed to work with the Anthropic first-party provider"
 and that non-Anthropic models are not supported through the Anthropic endpoint.
-It does work; it is just not a promise anyone has made. The pod remains the
-route to trust when something behaves strangely.
+It does work; it is just not a promise anyone has made. When something behaves
+strangely, try the other Flash model, and the pod remains the route to trust.
 
 **Subagents.** `CLAUDE_CODE_SUBAGENT_MODEL` accepts
-`deepseek/deepseek-v4.1-flash` like any other name, but subagents are the
+`deepseek/deepseek-v4.1-flash` or `google/gemini-3.8-flash` like any other
+name, but subagents are the
 high-volume path and the pod is already paid for. Keep them on `deepseek-v4-pro`
 unless the pod is down.
 
@@ -240,7 +291,7 @@ unless the pod is down.
 [openrouter.ai/activity](https://openrouter.ai/activity), filterable by model,
 provider and key. It does not appear in your Claude subscription.
 
-**Direct from DeepSeek instead.** The same model is also sold directly by
+**Direct from DeepSeek instead.** The DeepSeek model is also sold directly by
 DeepSeek — prepaid, cheaper and one hop shorter — as
 [platform.deepseek.com.md](platform.deepseek.com.md) describes. The two
 gateways do not overlap, so both rows can sit in the picker at once if you want
