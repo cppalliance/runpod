@@ -1,8 +1,8 @@
 # DeepSeek Flash (platform.deepseek.com)
 
-Adds DeepSeek's hosted `deepseek-flash` to the `/model` picker, next to the pod's
-`deepseek-v4-pro` and the Claude models, so one Claude Code session can switch
-between all three.
+Adds DeepSeek's hosted `deepseek-flash` as a new row in the `/model` picker,
+next to the pod's `deepseek-v4-pro` and the Claude models, so one Claude Code
+session can switch between them without restarting.
 
 The router this page extends is built in
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md). Read that first
@@ -32,7 +32,9 @@ which does auto-recharge and can cap spending per key —
 ## 2. Add the gateway to the router
 
 The router dispatches by model name, so a new model needs a new destination.
-Add a `gateways` entry to `~/.local/share/claude-router/config.json`:
+Add a `gateways` entry to `~/.local/share/claude-router/config.json`. If the
+file already has a `gateways` array, add this as a new entry in it and leave the
+others alone:
 
 ```json
 {
@@ -55,25 +57,27 @@ Add a `gateways` entry to `~/.local/share/claude-router/config.json`:
 }
 ```
 
-The file now holds two keys, so keep it readable only by you
+The file holds more than one key now, so keep it readable only by you
 (`chmod 600 ~/.local/share/claude-router/config.json`).
 
-Replace router.mjs:  
+(Optional) If your `router.mjs` is out of date, get a fresh copy:
 
-```
-mkdir -p ~/.local/share/claude-router
+```bash
 curl -fsSL -o ~/.local/share/claude-router/router.mjs \
   https://raw.githubusercontent.com/cppalliance/runpod/master/docs/claude-router/router.mjs
 ```
 
-Restart the router and confirm it:
+Restart the router and confirm it (on macOS, see
+[Keep it running](ARCHITECTING-AND-SUBAGENTS.md#6-keep-it-running) for the
+`launchctl` equivalent):
 
 ```bash
 systemctl --user restart claude-router
 journalctl --user -u claude-router -n 5 --no-pager
 ```
 
-The banner should now carry a `gateway` line:
+The banner should now carry a `gateway` line for DeepSeek, alongside any others
+you have configured:
 
 ```
 claude-router listening on http://127.0.0.1:8787
@@ -82,14 +86,13 @@ claude-router listening on http://127.0.0.1:8787
   anthropic https://api.anthropic.com (client credentials forwarded untouched)
 ```
 
-If yours does not, your `router.mjs` predates this page. Re-fetch it with the
-same `curl` as
-[ARCHITECTING-AND-SUBAGENTS.md, step 1](ARCHITECTING-AND-SUBAGENTS.md#1-get-the-router)
-and restart.
+If yours does not, your `router.mjs` is out of date — fetch it as above and
+restart.
 
 `deepseek-flash*` is a prefix match, the same rule `podModels` uses: it covers
 `deepseek-flash` and any suffixed form. The pod is matched first, so
-`deepseek-v4-pro` keeps going to the pod even though both are DeepSeek models.
+`deepseek-v4-pro` keeps going to the pod even though both are DeepSeek models;
+other gateways are tried in the order they appear.
 
 Behind the scenes, the router drops the Anthropic credentials your session
 carries, sets the DeepSeek key as `x-api-key`, and forwards only the model names
@@ -116,9 +119,22 @@ need it.
 
 ## 3. Add the row to the picker
 
-`ANTHROPIC_CUSTOM_MODEL_OPTION` holds one model, so a second one needs the
-`modelPicker` setting. Once you are using it, list both models there and drop the
-three `ANTHROPIC_CUSTOM_MODEL_OPTION*` variables from
+`ANTHROPIC_CUSTOM_MODEL_OPTION` holds one model, so more than one custom model
+needs the `modelPicker` setting.
+
+If you already have a `modelPicker` block, add a new entry to its `options`:
+
+```json
+{
+  "model": "deepseek-flash[1m]",
+  "label": "DeepSeek Flash (hosted)",
+  "description": "DeepSeek V4.1 Flash via api.deepseek.com",
+  "behavesAs": "claude-sonnet-4-6"
+}
+```
+
+If you do not, create one, list the pod there too, and drop the three
+`ANTHROPIC_CUSTOM_MODEL_OPTION*` variables from
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it):
 one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
 
@@ -162,7 +178,7 @@ Put `modelPicker` in `~/.claude/settings.json` even if your `env` block lives in
 a project's `.claude/settings.json`: Claude Code reads this key from user and
 managed settings only, so a project-level copy is ignored. It needs Claude Code
 2.1.242 or newer, and `behavesAs` 2.1.281. `replaceBuiltInOptions` is left off,
-so both rows are added after the built-in models.
+so the rows are added after the built-in models.
 
 ## 4. Use it
 

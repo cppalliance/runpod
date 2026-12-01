@@ -1,24 +1,25 @@
 # DeepSeek Flash via OpenRouter (openrouter.ai)
 
-Adds `deepseek/deepseek-v4.1-flash` through OpenRouter as a *third* row in the
-`/model` picker. It does not replace the direct DeepSeek gateway from
-[platform.deepseek.com.md](platform.deepseek.com.md) — both can sit in the picker
-at once, so you can switch between the same model billed two different ways
-without restarting.
+Adds `deepseek/deepseek-v4.1-flash`, reached through OpenRouter, as a new row in
+the `/model` picker, next to the pod's `deepseek-v4-pro` and the Claude models,
+so one Claude Code session can switch between them without restarting.
 
-Read [platform.deepseek.com.md](platform.deepseek.com.md) first. Everything there
-about the router's `gateways` array, `behavesAs`, and `sanitizeToolSchemas`
-applies unchanged; this page is only the delta.
+The router this page extends is built in
+[ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md). Read that first
+if you have not — this page assumes a working router, a `deepseek-v4-pro` row in
+your picker, and the `env` block it describes.
 
-## Why bother, when DeepSeek works
+Unlike the pod, this model is somebody else's service, billed per token against
+OpenRouter credits that only you (or your organization) hold.
 
-Billing, mostly. DeepSeek is prepaid with no auto-recharge, so the balance is an
-errand: it hits zero, every request returns `402`, and someone has to go top it
-up. OpenRouter has **Auto Top-Up** — set a threshold and a purchase amount on
-[the credits page](https://openrouter.ai/settings/credits) and it charges a saved
-card when the balance falls below the line.
+## Why OpenRouter
 
-Two things follow from that which DeepSeek's platform cannot do:
+Billing, mostly. OpenRouter has **Auto Top-Up** — set a threshold and a purchase
+amount on [the credits page](https://openrouter.ai/settings/credits) and it
+charges a saved card when the balance falls below the line, so the balance never
+becomes an errand.
+
+It also offers:
 
 - **Per-key spending caps.** An OpenRouter key can carry a `limit` and a
   `limit_reset` of daily, weekly or monthly, and requests past it get a `403`.
@@ -27,33 +28,31 @@ Two things follow from that which DeepSeek's platform cannot do:
 - **One shared pool.** An organization funds credits centrally and every key
   draws from it, instead of a balance per person.
 
-The cost is a second hop and a small routing markup, and that OpenRouter may
+The cost is an extra hop and a small routing markup, and that OpenRouter may
 serve the model from any of several providers unless you pin one.
 
 ## 1. Get a key
 
 Create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys);
-it starts `sk-or-`. Turn on Auto Top-Up while you are there, or the errand simply
-moves to a different website.
+it starts `sk-or-`. Turn on Auto Top-Up while you are there.
 
-## 2. Add a second gateway
+## 2. Add the gateway to the router
 
+The router dispatches by model name, so a new model needs a new destination.
 OpenRouter speaks the Anthropic Messages format at `https://openrouter.ai/api`
-— the same shape the pod and DeepSeek use — but authenticates with a bearer
-token rather than `x-api-key`. Hence `"auth": "bearer"`, which is the only new
-field. Add it alongside the DeepSeek entry in
-`~/.local/share/claude-router/config.json`:
+— the same shape the pod uses — but authenticates with a bearer token rather
+than `x-api-key`, hence `"auth": "bearer"`.
+
+Add a `gateways` entry to `~/.local/share/claude-router/config.json`. If the
+file already has a `gateways` array, add this as a new entry in it and leave the
+others alone:
 
 ```json
 {
+  "podUrl": "https://YOUR-POD-8000.proxy.runpod.net",
+  "podApiKey": "YOUR_POD_API_KEY",
+  "podModels": ["deepseek-v4-pro"],
   "gateways": [
-    {
-      "name": "deepseek",
-      "url": "https://api.deepseek.com/anthropic",
-      "apiKey": "YOUR_DEEPSEEK_API_KEY",
-      "models": ["deepseek-flash*"],
-      "sanitizeToolSchemas": true
-    },
     {
       "name": "openrouter",
       "url": "https://openrouter.ai/api",
@@ -62,38 +61,82 @@ field. Add it alongside the DeepSeek entry in
       "models": ["deepseek/*"],
       "sanitizeToolSchemas": true
     }
-  ]
+  ],
+  "anthropicUrl": "https://api.anthropic.com",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "timeoutMs": 660000
 }
 ```
 
-Keep the rest of the file as it was. Gateways are tried in order, and nothing
-overlaps here: OpenRouter names every model `vendor/model`, so `deepseek/*` can
-never catch the bare `deepseek-flash` that belongs to the direct gateway, and the
-pod still wins `deepseek-v4-pro` outright.
+The file holds more than one key now, so keep it readable only by you
+(`chmod 600 ~/.local/share/claude-router/config.json`).
 
-`deepseek/*` rather than the one model ID is deliberate: with it, adding another
-OpenRouter model later is a picker row and nothing else. Add `openai/*`,
-`qwen/*` or whatever else you want to reach the same way.
+`deepseek/*` is a prefix match, the same rule `podModels` uses. OpenRouter names
+every model `vendor/model`, so it cannot collide with the pod's
+`deepseek-v4-pro` (and the pod is matched first anyway); other gateways are
+tried in the order they appear. Using `deepseek/*` rather than the one model ID
+is deliberate: adding another OpenRouter model later is a picker row and nothing
+else. Add `openai/*`, `qwen/*` or whatever else you want to reach the same way.
 
-Restart, and check both gateways are listed:
+Behind the scenes, the router drops the Anthropic credentials your session
+carries, sends the OpenRouter key as `Authorization: Bearer`, and forwards only
+the model names you listed. Your Claude subscription and its OAuth credentials
+never reach OpenRouter, and the OpenRouter key never reaches Anthropic.
+
+`sanitizeToolSchemas` works around a stricter validator upstream. DeepSeek is
+among the providers OpenRouter may route to, and it refuses some of the JSON
+Schema Claude Code uses to describe built-in tools; one bad tool fails the whole
+request:
+
+```
+400 Invalid schema for function 'Artifact':
+{"type":"string","minLength":1,"maxLength":1024,"pattern":"^[^\0]*$"}
+is not valid under any of the schemas listed in the 'anyOf' keyword
+```
+
+With the flag on, the router strips length, pattern and range constraints from
+`tools[].input_schema` for this gateway only — the pod and Anthropic keep the
+schemas the client sent. Tools lose a little of the guidance that tells the model
+what a valid value looks like; they do not change shape, and Claude Code still
+checks arguments its own way.
+
+(Optional) If your `router.mjs` is out of date, get a fresh copy. A router that
+predates `"auth"` sends the key as `x-api-key`, which OpenRouter rejects:
+
+```bash
+curl -fsSL -o ~/.local/share/claude-router/router.mjs \
+  https://raw.githubusercontent.com/cppalliance/runpod/master/docs/claude-router/router.mjs
+```
+
+Restart the router and confirm it (on macOS, see
+[Keep it running](ARCHITECTING-AND-SUBAGENTS.md#6-keep-it-running) for the
+`launchctl` equivalent):
 
 ```bash
 systemctl --user restart claude-router
-journalctl --user -u claude-router -n 6 --no-pager
+journalctl --user -u claude-router -n 5 --no-pager
 ```
+
+The banner should now carry a `gateway` line for OpenRouter, alongside any
+others you have configured:
 
 ```
 claude-router listening on http://127.0.0.1:8787
   pod       https://YOUR-POD-8000.proxy.runpod.net  models: deepseek-v4-pro
-  gateway   https://api.deepseek.com/anthropic  models: deepseek-flash* (x-api-key)
   gateway   https://openrouter.ai/api  models: deepseek/* (bearer)
   anthropic https://api.anthropic.com (client credentials forwarded untouched)
 ```
 
-## 3. Add the third row
+If it shows `(x-api-key)` instead of `(bearer)`, or no gateway line at all, your
+`router.mjs` is out of date — fetch it as above and restart.
 
-A third entry in the same `modelPicker.options` array from
-[platform.deepseek.com.md](platform.deepseek.com.md#3-add-the-row-to-the-picker) in ~/.claude/settings.json::
+## 3. Add the row to the picker
+
+`ANTHROPIC_CUSTOM_MODEL_OPTION` holds one model, so more than one custom model
+needs the `modelPicker` setting.
+
+If you already have a `modelPicker` block, add a new entry to its `options`:
 
 ```json
 {
@@ -104,37 +147,101 @@ A third entry in the same `modelPicker.options` array from
 }
 ```
 
-Same rules as the other rows: `behavesAs` is what makes it appear at all, and
-`[1m]` claims OpenRouter's 1,048,576-token window, which Claude Code strips
-before the ID goes upstream.
+If you do not, create one, list the pod there too, and drop the three
+`ANTHROPIC_CUSTOM_MODEL_OPTION*` variables from
+[ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it):
+one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
 
-Restart Claude Code. `/model` now offers the pod, DeepSeek direct, and DeepSeek
-via OpenRouter, and the router log says which one each request took:
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787"
+  },
+  "modelPicker": {
+    "options": [
+      {
+        "model": "deepseek/deepseek-v4.1-flash[1m]",
+        "label": "DeepSeek Flash (OpenRouter)",
+        "description": "deepseek/deepseek-v4.1-flash, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek V4 Pro (pod)",
+        "description": "Self-hosted DeepSeek V4 Pro",
+        "behavesAs": "claude-opus-4-8"
+      }
+    ]
+  }
+}
+```
+
+`behavesAs` is what makes a row appear at all. Claude Code drops a picker row
+whose model its catalog does not know, and it knows neither of these; naming a
+model it does know lends that model's client-side handling — prompt profile,
+capability and effort defaults. It changes neither the label nor the model ID
+sent, so the router still sees `deepseek/deepseek-v4.1-flash` and
+`deepseek-v4-pro`. The Claude models chosen mirror DeepSeek's own mapping, where
+`claude-sonnet*` means Flash and `claude-opus*` means V4 Pro.
+
+Without it the row is simply absent, with nothing printed to say why — and a
+model that has no row is still reachable with `--model`, which makes the gap
+easy to miss.
+
+`[1m]` claims OpenRouter's 1,048,576-token window; Claude Code strips the suffix
+before the ID goes upstream. Do not copy it to the pod row: the pod is a vLLM
+started with `--max-model-len 393216`, so claiming 1M there would overrun the
+server late in a long session.
+
+Put `modelPicker` in `~/.claude/settings.json` even if your `env` block lives in
+a project's `.claude/settings.json`: Claude Code reads this key from user and
+managed settings only, so a project-level copy is ignored. It needs Claude Code
+2.1.242 or newer, and `behavesAs` 2.1.281. `replaceBuiltInOptions` is left off,
+so the rows are added after the built-in models.
+
+## 4. Use it
+
+Restart Claude Code and run `/model`. **DeepSeek Flash (OpenRouter)** appears
+underneath the built-in models. If the row is missing, `behavesAs` is the first
+thing to check.
+
+```bash
+claude -p "Reply with exactly: openrouter-ok" --model deepseek/deepseek-v4.1-flash
+claude -p "Reply with exactly: pod-ok" --model deepseek-v4-pro
+claude -p "Reply with exactly: anthropic-ok" --model sonnet
+```
+
+The router prints one line per request, so you can see where each went:
 
 ```
 deepseek/deepseek-v4.1-flash -> openrouter 200 1631ms
-deepseek-flash -> deepseek 200 1204ms
 deepseek-v4-pro -> pod 200 2067ms
+claude-sonnet-5 -> anthropic 200 1438ms
 ```
 
 ## Notes
 
 **Provider routing.** OpenRouter serves this model from several hosts, each with
 its own price, latency and uptime, and you get whichever it picks unless you pin
-one on the model's OpenRouter page. `sanitizeToolSchemas` stays on because
-DeepSeek itself is among the possibilities, and its validator is the strict one.
+one on the model's OpenRouter page.
 
 **Not a supported configuration.** OpenRouter's own Claude Code guide says the
 integration is "only guaranteed to work with the Anthropic first-party provider"
 and that non-Anthropic models are not supported through the Anthropic endpoint.
-It does work; it is just not a promise anyone has made. The pod and DeepSeek
-direct remain the routes to trust when something behaves strangely.
+It does work; it is just not a promise anyone has made. The pod remains the
+route to trust when something behaves strangely.
 
-**Which to pick.** Same weights, two paths. Direct is cheaper and one hop
-shorter; OpenRouter refills itself and can cap a key. Having both rows means the
-answer can be "whichever is up".
+**Subagents.** `CLAUDE_CODE_SUBAGENT_MODEL` accepts
+`deepseek/deepseek-v4.1-flash` like any other name, but subagents are the
+high-volume path and the pod is already paid for. Keep them on `deepseek-v4-pro`
+unless the pod is down.
 
 **Billing.** Spend appears at
 [openrouter.ai/activity](https://openrouter.ai/activity), filterable by model,
-provider and key — not on DeepSeek's usage page, which only sees the direct
-gateway.
+provider and key. It does not appear in your Claude subscription.
+
+**Direct from DeepSeek instead.** The same model is also sold directly by
+DeepSeek — prepaid, cheaper and one hop shorter — as
+[platform.deepseek.com.md](platform.deepseek.com.md) describes. The two
+gateways do not overlap, so both rows can sit in the picker at once if you want
+a fallback.

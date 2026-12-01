@@ -122,6 +122,8 @@ claude-sonnet-5 -> anthropic 200 1438ms
 
 ### 6. Keep it running
 
+#### Linux (systemd)
+
 `~/.config/systemd/user/claude-router.service`:
 
 ```ini
@@ -150,8 +152,98 @@ journalctl --user -u claude-router -f
 Add `loginctl enable-linger $USER` if you work over SSH and want the router
 running when you are not logged in.
 
+To restart it after changing `config.json` or `router.mjs`:
+`systemctl --user restart claude-router`.
+
 To undo all of this: `systemctl --user disable --now claude-router`, then remove
 the `env` block from `~/.claude/settings.json`.
+
+#### macOS (launchd)
+
+macOS runs background services with launchd. A per-user service is a
+*LaunchAgent*: a property list in `~/Library/LaunchAgents` that starts when you
+log in and is restarted if it exits — the counterpart of the systemd user unit
+above.
+
+launchd does not expand `~` or `$HOME`, so every path in the file must be
+absolute. This writes
+`~/Library/LaunchAgents/org.cppalliance.claude-router.plist` with your home
+directory and your `node` filled in (`/opt/homebrew/bin/node` on Apple Silicon
+Homebrew, `/usr/local/bin/node` on Intel):
+
+```bash
+mkdir -p ~/Library/LaunchAgents ~/Library/Logs
+cat > ~/Library/LaunchAgents/org.cppalliance.claude-router.plist <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.cppalliance.claude-router</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$(command -v node)</string>
+    <string>$HOME/.local/share/claude-router/router.mjs</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>2</integer>
+  <key>StandardOutPath</key>
+  <string>$HOME/Library/Logs/claude-router.log</string>
+  <key>StandardErrorPath</key>
+  <string>$HOME/Library/Logs/claude-router.log</string>
+</dict>
+</plist>
+EOF
+plutil -lint ~/Library/LaunchAgents/org.cppalliance.claude-router.plist
+```
+
+Load and start it, then watch the log:
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/org.cppalliance.claude-router.plist
+launchctl print gui/$(id -u)/org.cppalliance.claude-router | grep -E 'state|pid'
+tail -f ~/Library/Logs/claude-router.log
+```
+
+It starts again by itself at every login. To restart it after changing
+`config.json` or `router.mjs`:
+
+```bash
+launchctl kickstart -k gui/$(id -u)/org.cppalliance.claude-router
+```
+
+To undo all of this:
+
+```bash
+launchctl bootout gui/$(id -u)/org.cppalliance.claude-router
+rm ~/Library/LaunchAgents/org.cppalliance.claude-router.plist
+```
+
+then remove the `env` block from `~/.claude/settings.json`.
+
+**Running without anyone logged in.** A LaunchAgent stops when you log out —
+the same limit `loginctl enable-linger` lifts on Linux. If the router must run
+regardless, make it a *LaunchDaemon* instead: add a `UserName` key with your
+short user name (so it runs as you, not root, and still reads your
+`config.json`), put the file in `/Library/LaunchDaemons`, owned by root, and
+load it into the system domain:
+
+```bash
+sudo cp ~/Library/LaunchAgents/org.cppalliance.claude-router.plist /Library/LaunchDaemons/
+sudo plutil -insert UserName -string "$(id -un)" /Library/LaunchDaemons/org.cppalliance.claude-router.plist
+sudo chown root:wheel /Library/LaunchDaemons/org.cppalliance.claude-router.plist
+sudo chmod 644 /Library/LaunchDaemons/org.cppalliance.claude-router.plist
+launchctl bootout gui/$(id -u)/org.cppalliance.claude-router 2>/dev/null
+rm ~/Library/LaunchAgents/org.cppalliance.claude-router.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/org.cppalliance.claude-router.plist
+```
+
+For a daemon, use `system/` in place of `gui/$(id -u)/` in the `kickstart`,
+`print` and `bootout` commands above, with `sudo`.
 
 ### Web search
 
@@ -226,14 +318,17 @@ tools: Bash, Read, Grep
 Run the tests, then report failures with the smallest useful excerpt of output.
 ```
 
-Watch `journalctl --user -u claude-router -f` while a subagent runs to confirm it
+Watch `journalctl --user -u claude-router -f` (on macOS,
+`tail -f ~/Library/Logs/claude-router.log`) while a subagent runs to confirm it
 is going to the pod.
 
 ### Models hosted elsewhere
 
 The router dispatches on model name, so a model from another provider is one
-`gateways` entry away — for example DeepSeek's hosted `deepseek-flash`, which
-bills against a prepaid balance rather than the pod. See
-[platform.deepseek.com.md](platform.deepseek.com.md), and
-[openrouter.ai.md](openrouter.ai.md) for reaching the same model through
-OpenRouter instead, which can refill its own balance.
+`gateways` entry and one picker row away. Each of these pages stands on its own;
+use whichever fits, or several:
+
+- [platform.deepseek.com.md](platform.deepseek.com.md) — DeepSeek's hosted
+  `deepseek-flash`, billed directly against a prepaid DeepSeek balance.
+- [openrouter.ai.md](openrouter.ai.md) — the same model through OpenRouter,
+  which can refill its own balance and cap spending per key.
