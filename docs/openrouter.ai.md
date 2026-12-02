@@ -1,3 +1,5 @@
+All these steps are now possible via the script at [docs/scripts/claude-code-setup.sh](scripts/claude-code-setup.sh). Just run the script.
+
 # DeepSeek Flash and Gemini Flash via OpenRouter (openrouter.ai)
 
 Adds two models, reached through OpenRouter, as new rows in the `/model`

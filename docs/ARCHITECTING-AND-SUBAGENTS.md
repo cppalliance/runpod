@@ -1,3 +1,4 @@
+All these steps are now possible via the script at [docs/scripts/claude-code-setup.sh](scripts/claude-code-setup.sh). Just run the script.
 
 ## Using the pod alongside the Claude models
 
