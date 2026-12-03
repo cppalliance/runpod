@@ -563,6 +563,12 @@ if (s === null || typeof s !== "object" || Array.isArray(s)) s = {};
 // env: point Claude Code at the router.
 const env = (s.env && typeof s.env === "object" && !Array.isArray(s.env)) ? s.env : {};
 env.ANTHROPIC_BASE_URL = e.BASE_URL;
+// Auto mode: the pod cannot run the Anthropic server-side safety check, so have
+// Claude Code run its own (ARCHITECTING-AND-SUBAGENTS.md, step 4), on DeepSeek
+// Flash via OpenRouter, so it keeps working when the Claude allowance runs out
+// (openrouter.ai.md, step 3).
+env.CLAUDE_CODE_AUTO_MODE_SERVER = "0";
+env.CLAUDE_CODE_AUTO_MODE_MODEL = "deepseek/deepseek-v4.1-flash";
 // Subagents on the pod only when asked for (SUBAGENTS_ON_POD=1). Otherwise drop
 // the pod value an earlier run of this script set, so subagents follow /model;
 // any other value was set on purpose and stays.

@@ -132,8 +132,17 @@ export ANTHROPIC_MODEL=deepseek-v4-pro
 export ANTHROPIC_DEFAULT_OPUS_MODEL=deepseek-v4-pro
 export ANTHROPIC_DEFAULT_SONNET_MODEL=deepseek-v4-pro
 export ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek-v4-pro
+# Auto mode: the pod can't run Anthropic's server-side safety check, so use Claude Code's own.
+export CLAUDE_CODE_AUTO_MODE_SERVER=0
 claude --model deepseek-v4-pro --disallowedTools "WebSearch"
 ```
+
+`CLAUDE_CODE_AUTO_MODE_SERVER=0` keeps auto mode working. Without it, Claude
+Code may show "Auto mode can't check actions in this session" and ask before
+every edit and shell command. With it, Claude Code sends its own safety-check
+request for each action, and because `ANTHROPIC_DEFAULT_SONNET_MODEL` is set
+above, those go to `deepseek-v4-pro` on the pod. See
+[ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it).
 
 ### Debugging
 

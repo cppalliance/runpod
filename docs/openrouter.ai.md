@@ -100,7 +100,9 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787"
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+    "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
+    "CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek/deepseek-v4.1-flash"
   },
   "modelPicker": {
     "options": [
@@ -134,6 +136,9 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
   delete them. The pod row above replaces them.
 - Copy the rows exactly as shown. Do not remove `behavesAs` (the row
   disappears without it), and do not add `[1m]` to the pod row.
+- `CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on DeepSeek
+  Flash, so auto mode keeps working after your Claude allowance runs out. See
+  [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it).
 
 ## 4. Use it
 

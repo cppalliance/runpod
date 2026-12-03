@@ -141,7 +141,9 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787"
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+    "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
+    "CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek-flash"
   },
   "modelPicker": {
     "options": [
@@ -161,6 +163,10 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
   }
 }
 ```
+
+`CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on DeepSeek's hosted Flash, so auto
+mode keeps working after your Claude allowance runs out. See
+[ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it).
 
 `behavesAs` is what makes a row appear at all. Claude Code drops a picker row
 whose model its catalog does not know, and it knows neither of these; naming a

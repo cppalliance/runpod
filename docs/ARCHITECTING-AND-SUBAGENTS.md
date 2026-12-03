@@ -90,6 +90,7 @@ Add an `env` block to `~/.claude/settings.json` (or a project's
 {
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
+    "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
     "ANTHROPIC_CUSTOM_MODEL_OPTION": "deepseek-v4-pro",
     "ANTHROPIC_CUSTOM_MODEL_OPTION_NAME": "DeepSeek V4 Pro (pod)",
     "ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION": "Self-hosted DeepSeek V4 Pro"
@@ -102,6 +103,26 @@ Claude subscription for every model and disable claude.ai connectors. The router
 sends the pod key itself. Likewise leave `ANTHROPIC_DEFAULT_OPUS_MODEL` and its
 siblings unset — those are what pin the Claude aliases to DeepSeek in the wrapper
 script.
+
+`CLAUDE_CODE_AUTO_MODE_SERVER` keeps auto mode working on the pod. Auto mode's
+safety check normally runs on Anthropic's servers, inside each model request;
+requests to the pod never reach Anthropic, so nothing checks them, and Claude
+Code shows "Auto mode can't check actions in this session" and asks before
+every edit and shell command. (Claude Code 2.1.335 still falls back to its own
+check in most sessions, but its changelog says an upcoming release removes
+that.) `"0"` makes Claude Code always run its own check: one request to Claude
+Sonnet 5 per checked action, which the router sends to Anthropic on your
+subscription. Those count toward your usage, on Claude models too, where the
+server's check would otherwise be free. `/status` shows **Auto mode server:
+Disabled** when it is in effect.
+
+Once OpenRouter is set up, [openrouter.ai.md](openrouter.ai.md) step 3 adds
+`"CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek/deepseek-v4.1-flash"`, which moves
+those checks to DeepSeek Flash on OpenRouter. Then they no longer depend on your
+Claude allowance: when it runs out, auto mode keeps working on the pod and the
+OpenRouter models. (With checks on Anthropic, every edit and command would be
+refused as "rate-limited" until the allowance resets.) The checks cost a little
+OpenRouter credit each, and DeepSeek Flash judges actions in Claude sessions too.
 
 ### 5. Check it works
 
