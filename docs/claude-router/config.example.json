@@ -15,7 +15,7 @@
       "url": "https://openrouter.ai/api",
       "apiKey": "YOUR_OPENROUTER_API_KEY",
       "auth": "bearer",
-      "models": ["deepseek/*"],
+      "models": ["deepseek/*", "google/*", "anthropic/*"],
       "sanitizeToolSchemas": true
     }
   ],

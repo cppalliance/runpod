@@ -1,11 +1,10 @@
 All these steps are now possible via the script at [docs/scripts/claude-code-setup.sh](scripts/claude-code-setup.sh). Just run the script.
 
-# DeepSeek Flash and Gemini Flash via OpenRouter (openrouter.ai)
+# OpenRouter (openrouter.ai)
 
-Adds two models, reached through OpenRouter, as new rows in the `/model`
-picker: `deepseek/deepseek-v4.1-flash` and `google/gemini-3.8-flash`. They sit
-next to the pod's `deepseek-v4-pro` and the Claude models, so one Claude Code
-session can switch between them without restarting.
+Adds further models, reached through OpenRouter, as new rows in the `/model`
+picker. They sit next to the pod's `deepseek-v4-pro` and the Claude models, so
+one Claude Code session can switch between them without restarting.
 
 The router this page extends is built in
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md). Read that first
@@ -15,15 +14,19 @@ your picker, and the `env` block it describes.
 Unlike the pod, these models are somebody else's service, billed per token
 against OpenRouter credits that only you (or your organization) hold.
 
-## Why these two models
+## Why these models
 
-The Alliance recommends Flash-tier models here: fast, cheap, and good enough
-for most interactive work, with the pod's V4 Pro and the Claude models
-available for heavier lifting. Every model OpenRouter offers is listed at
+The Alliance recommends Flash-tier models for most interactive work: fast,
+cheap, and good enough, with the pod's V4 Pro and the Claude models available
+for heavier lifting. Every model OpenRouter offers is listed at
 [openrouter.ai/models](https://openrouter.ai/models).
 
 - **DeepSeek V4.1 Flash** is DeepSeek's current Flash model and the obvious
   pick in that family. It is also by far the cheaper of the two.
+- **Claude Haiku 5.5** is the cheap Claude model. It is not in the picker —
+  nothing selects it as a working model — but it is what auto mode's safety
+  checks run on by default: a Claude model judging the actions, at $0.10 per
+  million input tokens. See step 3.
 - **Gemini 3.8 Flash** is the newest model in Google's Flash line, which Google
   describes as its most capable Flash yet for coding and agentic work. It has a
   1M-token window and supports tool calls, which Claude Code depends on. Google's
@@ -37,8 +40,9 @@ Prices per million tokens on OpenRouter, December 2026:
 
 | Model | Input | Output | Context |
 | --- | --- | --- | --- |
-| `deepseek/deepseek-v4.1-flash` | $0.05 | $0.57 | 1,048,576 |
-| `google/gemini-3.8-flash` | $0.83 | $4.13 | 1,048,576 |
+| `deepseek/deepseek-v4.1-flash` | $0.05 | $0.48 | 1,048,576 |
+| `google/gemini-3.8-flash` | $0.83 | $4.12 | 1,048,576 |
+| `anthropic/claude-haiku-5-5` | $0.10 | $0.50 | 1,000,000 |
 
 ## Why OpenRouter
 
@@ -86,7 +90,7 @@ others alone:
       "url": "https://openrouter.ai/api",
       "apiKey": "YOUR_OPENROUTER_API_KEY",
       "auth": "bearer",
-      "models": ["deepseek/*", "google/*"],
+      "models": ["deepseek/*", "google/*", "anthropic/*"],
       "sanitizeToolSchemas": true
     }
   ],
@@ -100,8 +104,8 @@ others alone:
 The file holds more than one key now, so keep it readable only by you
 (`chmod 600 ~/.local/share/claude-router/config.json`).
 
-`deepseek/*` and `google/*` are prefix matches, the same rule `podModels`
-uses. OpenRouter names every model `vendor/model` — Gemini's vendor prefix is
+`deepseek/*`, `google/*` and `anthropic/*` are prefix matches, the same rule
+`podModels` uses. OpenRouter names every model `vendor/model` — Gemini's vendor prefix is
 `google/`, not `gemini/` — so neither can collide with the pod's
 `deepseek-v4-pro` (and the pod is matched first anyway); other gateways are
 tried in the order they appear. Using vendor prefixes rather than single model
@@ -167,7 +171,7 @@ If it shows `(x-api-key)` instead of `(bearer)`, or no gateway line at all, your
 `ANTHROPIC_CUSTOM_MODEL_OPTION` holds one model, so more than one custom model
 needs the `modelPicker` setting.
 
-If you already have a `modelPicker` block, add two new entries to its `options`:
+If you already have a `modelPicker` block, add these entries to its `options`:
 
 ```json
 {
@@ -194,7 +198,7 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
     "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
-    "CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek/deepseek-v4.1-flash"
+    "CLAUDE_CODE_AUTO_MODE_MODEL": "anthropic/claude-haiku-5-5"
   },
   "modelPicker": {
     "options": [
@@ -221,8 +225,9 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
 }
 ```
 
-`CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on DeepSeek Flash on OpenRouter, so auto
-mode keeps working after your Claude allowance runs out. See
+`CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on Claude Haiku
+5.5 on OpenRouter, so auto mode keeps working after your Claude allowance runs
+out. See
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it).
 
 `behavesAs` is what makes a row appear at all. Claude Code drops a picker row
@@ -253,9 +258,9 @@ so the rows are added after the built-in models.
 
 ## 4. Use it
 
-Restart Claude Code and run `/model`. **DeepSeek Flash (OpenRouter)** and
-**Gemini Flash (OpenRouter)** appear underneath the built-in models. If the row is missing, `behavesAs` is the first
-thing to check.
+Restart Claude Code and run `/model`. The OpenRouter models appear underneath
+the built-in ones. If a row is missing, `behavesAs` is the first thing to
+check.
 
 ```bash
 claude -p "Reply with exactly: deepseek-ok" --model deepseek/deepseek-v4.1-flash
@@ -279,15 +284,15 @@ claude-sonnet-5 -> anthropic 200 1438ms
 with its own price, latency and uptime, and you get whichever it picks unless
 you pin one on the model's OpenRouter page.
 
-**Which to pick.** DeepSeek Flash costs a fraction of Gemini Flash, so it is the
-better default for long sessions. Gemini is the second opinion: a different
+**Which to pick.** DeepSeek Flash costs a fraction of everything else here, so
+it is the better default for long sessions. Gemini is the second opinion: a different
 vendor's model, useful when DeepSeek is slow or stuck on a problem.
 
 **Not a supported configuration.** OpenRouter's own Claude Code guide says the
 integration is "only guaranteed to work with the Anthropic first-party provider"
 and that non-Anthropic models are not supported through the Anthropic endpoint.
 It does work; it is just not a promise anyone has made. When something behaves
-strangely, try the other Flash model, and the pod remains the route to trust.
+strangely, try another model, and the pod remains the route to trust.
 
 **Subagents.** `CLAUDE_CODE_SUBAGENT_MODEL` accepts
 `deepseek/deepseek-v4.1-flash` or `google/gemini-3.8-flash` like any other

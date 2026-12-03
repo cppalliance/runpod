@@ -1,14 +1,14 @@
 All these steps are now possible via the script at [docs/scripts/claude-code-setup.sh](scripts/claude-code-setup.sh). Just run the script.
 
-# DeepSeek Flash and Gemini Flash via OpenRouter (openrouter.ai)
+# OpenRouter (openrouter.ai)
 
-Adds two models, reached through OpenRouter, as new rows in the `/model`
-picker: `deepseek/deepseek-v4.1-flash` and `google/gemini-3.8-flash`. They sit
-next to the pod's `deepseek-v4-pro` and the Claude models, so one Claude Code
-session can switch between them without restarting.
+Adds further models, reached through OpenRouter, as new rows in the `/model`
+picker. They sit next to the pod's `deepseek-v4-pro` and the Claude models, so
+one Claude Code session can switch between them without restarting.
 
-The Alliance recommends Flash models for this: they are fast and cheap, and
-these two are the current recommendation from each vendor. Every other model is
+The Alliance recommends the Flash-tier models for day-to-day work: they are
+fast and cheap. Auto mode's safety checks also run through OpenRouter, on Claude
+Haiku, which needs no picker row of its own. Every model OpenRouter offers is
 listed at [openrouter.ai/models](https://openrouter.ai/models).
 
 You need the working router from
@@ -53,7 +53,7 @@ entries already there:
       "url": "https://openrouter.ai/api",
       "apiKey": "YOUR_OPENROUTER_API_KEY",
       "auth": "bearer",
-      "models": ["deepseek/*", "google/*"],
+      "models": ["deepseek/*", "google/*", "anthropic/*"],
       "sanitizeToolSchemas": true
     }
   ],
@@ -102,7 +102,7 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8787",
     "CLAUDE_CODE_AUTO_MODE_SERVER": "0",
-    "CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek/deepseek-v4.1-flash"
+    "CLAUDE_CODE_AUTO_MODE_MODEL": "anthropic/claude-haiku-5-5"
   },
   "modelPicker": {
     "options": [
@@ -129,21 +129,21 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
 }
 ```
 
-- If you already have a `modelPicker` block, add only the two OpenRouter
-  entries to its `options`.
+- If you already have a `modelPicker` block, add only the OpenRouter entries
+  to its `options`.
 - If you have `ANTHROPIC_CUSTOM_MODEL_OPTION*` variables from
   [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it),
   delete them. The pod row above replaces them.
 - Copy the rows exactly as shown. Do not remove `behavesAs` (the row
   disappears without it), and do not add `[1m]` to the pod row.
-- `CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on DeepSeek
-  Flash, so auto mode keeps working after your Claude allowance runs out. See
+- `CLAUDE_CODE_AUTO_MODE_MODEL` runs auto mode's safety checks on Claude
+  Haiku, so auto mode keeps working after your Claude allowance runs out. See
   [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md#4-point-claude-code-at-it).
 
 ## 4. Use it
 
-Restart Claude Code, run `/model`, and choose **DeepSeek Flash (OpenRouter)**
-or **Gemini Flash (OpenRouter)**.
+Restart Claude Code and run `/model`. The OpenRouter models appear under the
+built-in ones.
 
 To test every route from a terminal:
 
@@ -174,11 +174,12 @@ If the row is missing from `/model`, check your Claude Code version and that
 
 - Keep subagents (`CLAUDE_CODE_SUBAGENT_MODEL`) on the pod, which is already
   paid for. Use OpenRouter for them only when the pod is down.
-- DeepSeek Flash is much cheaper than Gemini Flash: per million tokens, about
-  $0.05 in / $0.57 out against $0.83 in / $4.13 out (December 2026). Prefer
-  DeepSeek for long sessions.
-- If something behaves strangely on OpenRouter, switch to the other Flash
-  model or back to the pod.
+- Prices differ a lot: per million tokens, about $0.05 in / $0.48 out for
+  DeepSeek Flash, $0.83 / $4.12 for Gemini Flash, and $0.10 / $0.50 for the
+  Claude Haiku that runs the auto mode checks (December 2026). Prefer DeepSeek
+  for long sessions.
+- If something behaves strangely on OpenRouter, switch to another model there
+  or back to the pod.
 - To add another OpenRouter model later, add its vendor prefix to `models`
   (e.g. `qwen/*`) and give it a picker row.
 - Spending is shown at [openrouter.ai/activity](https://openrouter.ai/activity),

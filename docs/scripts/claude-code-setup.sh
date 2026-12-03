@@ -4,7 +4,7 @@
 #
 # Runs every step of:
 #   docs/ARCHITECTING-AND-SUBAGENTS.md  (router, pod models, service, subagents, Brave MCP)
-#   docs/openrouter.ai.md               (OpenRouter gateway, DeepSeek Flash / Gemini Flash rows)
+#   docs/openrouter.ai.md               (OpenRouter gateway and model rows)
 #
 # Usage:
 #   bash docs/scripts/claude-code-setup.sh
@@ -297,7 +297,7 @@ else
 fi
 
 step "OpenRouter API key"
-info "OpenRouter serves DeepSeek Flash and Gemini Flash, billed to your OpenRouter credits."
+info "OpenRouter serves the other models, billed to your OpenRouter credits."
 info "To get a key: sign in at https://openrouter.ai, open https://openrouter.ai/settings/keys"
 info "and choose 'Create API Key'. It starts with sk-or-. Add credits (and turn on"
 info "Auto Top-Up) at https://openrouter.ai/settings/credits."
@@ -359,7 +359,7 @@ c.podModels = podModels;
 
 const gateways = Array.isArray(c.gateways) ? c.gateways : [];
 const ours = { name: "openrouter", url: "https://openrouter.ai/api", apiKey: e.OR_KEY,
-               auth: "bearer", models: ["deepseek/*", "google/*"], sanitizeToolSchemas: true };
+               auth: "bearer", models: ["deepseek/*", "google/*", "anthropic/*"], sanitizeToolSchemas: true };
 const i = gateways.findIndex((g) => g && g.name === "openrouter");
 if (i >= 0) {
   const models = [...new Set([...(gateways[i].models || []), ...ours.models])];
@@ -564,11 +564,12 @@ if (s === null || typeof s !== "object" || Array.isArray(s)) s = {};
 const env = (s.env && typeof s.env === "object" && !Array.isArray(s.env)) ? s.env : {};
 env.ANTHROPIC_BASE_URL = e.BASE_URL;
 // Auto mode: the pod cannot run the Anthropic server-side safety check, so have
-// Claude Code run its own (ARCHITECTING-AND-SUBAGENTS.md, step 4), on DeepSeek
-// Flash via OpenRouter, so it keeps working when the Claude allowance runs out
-// (openrouter.ai.md, step 3).
+// Claude Code run its own (ARCHITECTING-AND-SUBAGENTS.md, step 4), on Claude
+// Haiku via OpenRouter: a Claude model judging the actions, and a pool no one
+// uses for their main model, so it keeps working when the Claude allowance runs
+// out (openrouter.ai.md).
 env.CLAUDE_CODE_AUTO_MODE_SERVER = "0";
-env.CLAUDE_CODE_AUTO_MODE_MODEL = "deepseek/deepseek-v4.1-flash";
+env.CLAUDE_CODE_AUTO_MODE_MODEL = "anthropic/claude-haiku-5-5";
 // Subagents on the pod only when asked for (SUBAGENTS_ON_POD=1). Otherwise drop
 // the pod value an earlier run of this script set, so subagents follow /model;
 // any other value was set on purpose and stays.
@@ -693,9 +694,9 @@ fi
 # ---------------------------------------------------------------------------
 
 step "End-to-end test"
-info "This sends one short prompt to each route: OpenRouter DeepSeek Flash,"
-info "OpenRouter Gemini Flash, the pod, and Claude Sonnet. The OpenRouter ones cost"
-info "a fraction of a cent; the Sonnet one counts against your Claude plan."
+info "This sends one short prompt to each route: the OpenRouter models, the pod,"
+info "and Claude Sonnet on your own account. The OpenRouter ones cost a fraction of"
+info "a cent; the last one counts against your Claude plan."
 if [[ -f $CLAUDE_DIR/settings.json.new ]]; then
   info "(settings.json went to a .new file, so these use your current settings.)"
 fi
@@ -747,8 +748,8 @@ cat <<EOF
 
     Next:
       1. Restart Claude Code (quit every running session and start it again).
-      2. Run /model and pick DeepSeek Flash (OpenRouter), Gemini Flash (OpenRouter)
-         or DeepSeek V4 Pro (pod). The Claude models are still there too.
+      2. Run /model and pick a model: the OpenRouter ones, the pod, or one of
+         the Claude models.
       3. $SUBAGENT_NOTE
 
     Restart the router:  ${RESTART_CMD:-node $ROUTER_DIR/router.mjs}

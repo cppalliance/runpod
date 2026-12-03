@@ -30,7 +30,7 @@ const POD_MODELS = cfg.podModels ?? [];
 //                  "sanitizeToolSchemas": true },
 //                { "name": "openrouter", "url": "https://openrouter.ai/api",
 //                  "apiKey": "sk-or-...", "auth": "bearer",
-//                  "models": ["deepseek/*"], "sanitizeToolSchemas": true }]
+//                  "models": ["deepseek/*", "anthropic/*"], "sanitizeToolSchemas": true }]
 // "auth" picks how the key is presented: "x-api-key" (default) or "bearer".
 const GATEWAYS = (cfg.gateways ?? []).map((g) => ({
   name: g.name ?? g.url,
@@ -211,6 +211,19 @@ const server = http.createServer(async (req, res) => {
       if (DROP_HEADERS.has(key) || key === 'content-encoding') continue; // fetch already decoded
       outHeaders[k] = v;
     }
+    // A rejected request (4xx/5xx) is the one case worth reading, because its
+    // body says why — "invalid model", "rate limited", "context too long" — and
+    // that is what a "the router rejected it" report needs. Log it, then send it
+    // on unchanged.
+    if (upstreamRes.status >= 400) {
+      const text = await upstreamRes.text();
+      console.error(`${model ?? url.pathname} -> ${upstream} ${upstreamRes.status} ` +
+                    `${Date.now() - started}ms: ${text.replace(/\s+/g, ' ').slice(0, 500)}`);
+      res.writeHead(upstreamRes.status, outHeaders);
+      res.end(text);
+      return;
+    }
+
     res.writeHead(upstreamRes.status, outHeaders);
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
 

@@ -117,12 +117,15 @@ server's check would otherwise be free. `/status` shows **Auto mode server:
 Disabled** when it is in effect.
 
 Once OpenRouter is set up, [openrouter.ai.md](openrouter.ai.md) step 3 adds
-`"CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek/deepseek-v4.1-flash"`, which moves
-those checks to DeepSeek Flash on OpenRouter. Then they no longer depend on your
-Claude allowance: when it runs out, auto mode keeps working on the pod and the
+`"CLAUDE_CODE_AUTO_MODE_MODEL": "anthropic/claude-haiku-5-5"`, which moves those
+checks to Claude Haiku on OpenRouter. Then they no longer depend on your Claude
+allowance: when it runs out, auto mode keeps working on the pod and the
 OpenRouter models. (With checks on Anthropic, every edit and command would be
-refused as "rate-limited" until the allowance resets.) The checks cost a little
-OpenRouter credit each, and DeepSeek Flash judges actions in Claude sessions too.
+refused as "rate-limited" until the allowance resets.) Haiku is a Claude model
+judging the actions, on a small model that no one uses for their main work — and
+at $0.10 per million input tokens, a check on a long transcript costs a fraction
+of a cent. Note that the checks are OpenRouter spend, and they run in Claude
+sessions too.
 
 ### 5. Check it works
 
@@ -352,6 +355,5 @@ use whichever fits, or several:
 
 - [platform.deepseek.com.md](platform.deepseek.com.md) — DeepSeek's hosted
   `deepseek-flash`, billed directly against a prepaid DeepSeek balance.
-- [openrouter.ai.md](openrouter.ai.md) — DeepSeek Flash and Gemini Flash
-  through OpenRouter, which can refill its own balance and cap spending per
-  key.
+- [openrouter.ai.md](openrouter.ai.md) — further models through OpenRouter,
+  which can refill its own balance and cap spending per key.
