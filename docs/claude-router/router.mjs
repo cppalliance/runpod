@@ -233,8 +233,13 @@ const server = http.createServer(async (req, res) => {
     res.end();
     console.log(`${model ?? url.pathname} -> ${upstream} ${upstreamRes.status} ${Date.now() - started}ms`);
   } catch (err) {
-    console.error(`${model ?? url.pathname} -> ${upstream} failed after ${Date.now() - started}ms: ${err.message}`);
-    if (!res.headersSent) anthropicError(res, 502, 'api_error', `${upstream} upstream failed: ${err.message}`);
+    // fetch reports the useful part in err.cause: "connect ECONNREFUSED
+    // 127.0.0.1:9", "getaddrinfo ENOTFOUND", a certificate error. On its own,
+    // "fetch failed" says nothing about which of those happened.
+    const cause = err?.cause?.message ?? err?.cause?.code ?? '';
+    const why = cause ? `${err.message}: ${cause}` : err.message;
+    console.error(`${model ?? url.pathname} -> ${upstream} failed after ${Date.now() - started}ms: ${why}`);
+    if (!res.headersSent) anthropicError(res, 502, 'api_error', `${upstream} upstream failed: ${why}`);
     else res.end();
   }
 });
