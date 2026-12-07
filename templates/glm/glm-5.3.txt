@@ -1,7 +1,36 @@
 
-Name: H200-x8-glm-5.3
+Name: H200-x8-glm-5.3 (or B300-x4 with --tensor-parallel-size 4; B300-x2 only with NVFP4 and adjustments)
 GPU: NVIDIA H200 SXM
 Container Image: cppalliance/vllm-openai:v0.28.0
+
+# =============================================================================
+# GLM-5.3 — HARDWARE NOTES
+# =============================================================================
+#
+# Size: ~743B total / ~39B active MoE. zai-org/GLM-5.3 is native FP8, about
+# 750 GB (~700 GiB) of weights. Compare DeepSeek V4.1 Flash: ~328 GiB
+# GPU-resident with engram offload.
+#
+# Other hardware:
+#   - 8x H200 (141 GB each, ~1128 GB): this template. ~300 GiB left for KV.
+#   - 4x B300 (288 GB each, ~1152 GB): about the same memory as 8x H200, so
+#     the same parameters should work with --tensor-parallel-size 8 -> 4.
+#     Untested.
+#   - 2x B300 (576 GB, ~536 GiB): the FP8 checkpoint does NOT fit. It could
+#     be made to work with Inferact/GLM-5.3-NVFP4 (~465 GB, Blackwell only),
+#     --tensor-parallel-size 2 --enable-expert-parallel, but that leaves only
+#     ~40-50 GiB for KV cache, so lower --max-model-len and --max-num-seqs.
+#     Untested; quality of the NVFP4 experts not checked.
+#   - zai-org/GLM-5.3-Flash (320B total / 18B active, FP8, ~320 GB) is the
+#     model that fits 2x B300 comfortably, like DeepSeek V4.1 Flash does.
+#
+# The current vLLM recipe (vLLM >= 0.29, needs PR #62424) uses
+# --tokenizer-mode glm5_next and --reasoning-parser glm47, and sets
+# VLLM_USE_RUST_FRONTEND=1. This template predates that (v0.28.0, glm45);
+# update both if the pod is rebuilt.
+#
+# Recipe: https://recipes.vllm.ai/zai-org/GLM-5.3
+# =============================================================================
 Container start command: zai-org/GLM-5.3 --tensor-parallel-size 8 --max-model-len 393216 --max-num-seqs 32 --gpu-memory-utilization 0.95 --served-model-name glm-5.3 gpt-4o gpt-4o-mini default --kv-cache-dtype fp8 --speculative-config '{"method":"mtp","num_speculative_tokens":5}' --reasoning-parser glm45 --enable-auto-tool-choice --tool-call-parser glm47 --enable-log-requests --uvicorn-log-level info
 Container disk: 200GB
 Volume disk: 2000GB
