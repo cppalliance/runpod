@@ -599,6 +599,12 @@ const rows = [
     description: "deepseek/deepseek-v4.1-flash, billed to OpenRouter credits", behavesAs: "claude-sonnet-4-6" },
   { model: "google/gemini-3.8-flash[1m]", label: "Gemini Flash (OpenRouter)",
     description: "google/gemini-3.8-flash, billed to OpenRouter credits", behavesAs: "claude-sonnet-4-6" },
+  { model: "google/gemini-4-hydrogen[1m]", label: "Gemini 4 Hydrogen (OpenRouter)",
+    description: "google/gemini-4-hydrogen, billed to OpenRouter credits", behavesAs: "claude-sonnet-4-6" },
+  { model: "google/gemini-4-neon[1m]", label: "Gemini 4 Neon (OpenRouter)",
+    description: "google/gemini-4-neon, billed to OpenRouter credits", behavesAs: "claude-sonnet-4-6" },
+  { model: "google/gemini-4-carbon[1m]", label: "Gemini 4 Carbon (OpenRouter)",
+    description: "google/gemini-4-carbon, billed to OpenRouter credits", behavesAs: "claude-opus-4-8" },
   { model: e.POD_MODEL, label: "DeepSeek V4 Pro (pod)",
     description: "Self-hosted DeepSeek V4 Pro", behavesAs: "claude-opus-4-8" },
 ];
@@ -702,6 +708,8 @@ if [[ -f $CLAUDE_DIR/settings.json.new ]]; then
 fi
 if ask_yn "Run the test prompts now?" N; then
   for pair in "deepseek/deepseek-v4.1-flash:deepseek-ok" "google/gemini-3.8-flash:gemini-ok" \
+              "google/gemini-4-hydrogen:hydrogen-ok" "google/gemini-4-neon:neon-ok" \
+              "google/gemini-4-carbon:carbon-ok" \
               "$POD_MODEL:pod-ok" "sonnet:anthropic-ok"; do
     model="${pair%:*}"; expect="${pair##*:}"
     reply="$(claude -p "Reply with exactly: $expect" --model "$model" 2>&1 | tail -n 3 || true)"

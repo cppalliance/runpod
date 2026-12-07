@@ -22,19 +22,26 @@ for heavier lifting. Every model OpenRouter offers is listed at
 [openrouter.ai/models](https://openrouter.ai/models).
 
 - **DeepSeek V4.1 Flash** is DeepSeek's current Flash model and the obvious
-  pick in that family. It is also by far the cheaper of the two.
+  pick in that family, and by far the cheapest model here.
 - **Claude Haiku 5.5** is the cheap Claude model. It is not in the picker —
   nothing selects it as a working model — but it is what auto mode's safety
   checks run on by default: a Claude model judging the actions, at $0.10 per
   million input tokens. See step 3.
 - **Gemini 3.8 Flash** is the newest model in Google's Flash line, which Google
   describes as its most capable Flash yet for coding and agentic work. It has a
-  1M-token window and supports tool calls, which Claude Code depends on. Google's
-  newer Gemini 4 models go by codenames (Hydrogen, Neon and so on) and cost
-  more; Gemini Omni Flash is a video model and cannot call tools.
+  1M-token window and supports tool calls, which Claude Code depends on.
+- **Gemini 4 Hydrogen, Neon and Carbon** are Google's newest models, released
+  in November 2026 under codenames rather than version numbers. Hydrogen is the
+  high-efficiency workhorse of the family, Neon the fast mid-priced coding and
+  agent model, and Carbon a frontier model for the hardest coding and reasoning
+  work. All three have a 1M-token window and support tool calls, and all cost
+  more than the Flash models, so reach for them when a Flash model is stuck.
+  (Gemini 4 Argon, Google's earlier flagship, is priced like Carbon and is left
+  out; Gemini Omni Flash is a video model and cannot call tools.)
 
-Having both from two different vendors also gives you a fallback when one of
-them is slow or misbehaving.
+This list is not fixed: models are added as better ones appear, and the steps
+below work the same for any of them. Having models from more than one vendor
+also gives you a fallback when one of them is slow or misbehaving.
 
 Prices per million tokens on OpenRouter, December 2026:
 
@@ -42,6 +49,9 @@ Prices per million tokens on OpenRouter, December 2026:
 | --- | --- | --- | --- |
 | `deepseek/deepseek-v4.1-flash` | $0.05 | $0.48 | 1,048,576 |
 | `google/gemini-3.8-flash` | $0.83 | $4.12 | 1,048,576 |
+| `google/gemini-4-hydrogen` | $1.50 | $7.50 | 1,048,576 |
+| `google/gemini-4-neon` | $3.00 | $15.00 | 1,048,576 |
+| `google/gemini-4-carbon` | $4.00 | $20.00 | 1,048,576 |
 | `anthropic/claude-haiku-5-5` | $0.10 | $0.50 | 1,000,000 |
 
 ## Why OpenRouter
@@ -134,7 +144,7 @@ With the flag on, the router strips length, pattern and range constraints from
 schemas the client sent. Tools lose a little of the guidance that tells the model
 what a valid value looks like; they do not change shape, and Claude Code still
 checks arguments its own way. The flag covers every model on the gateway, so
-both Flash models get it.
+every OpenRouter model here gets it.
 
 (Optional) If your `router.mjs` is out of date, get a fresh copy. A router that
 predates `"auth"` sends the key as `x-api-key`, which OpenRouter rejects:
@@ -185,6 +195,24 @@ If you already have a `modelPicker` block, add these entries to its `options`:
   "label": "Gemini Flash (OpenRouter)",
   "description": "google/gemini-3.8-flash, billed to OpenRouter credits",
   "behavesAs": "claude-sonnet-4-6"
+},
+{
+  "model": "google/gemini-4-hydrogen[1m]",
+  "label": "Gemini 4 Hydrogen (OpenRouter)",
+  "description": "google/gemini-4-hydrogen, billed to OpenRouter credits",
+  "behavesAs": "claude-sonnet-4-6"
+},
+{
+  "model": "google/gemini-4-neon[1m]",
+  "label": "Gemini 4 Neon (OpenRouter)",
+  "description": "google/gemini-4-neon, billed to OpenRouter credits",
+  "behavesAs": "claude-sonnet-4-6"
+},
+{
+  "model": "google/gemini-4-carbon[1m]",
+  "label": "Gemini 4 Carbon (OpenRouter)",
+  "description": "google/gemini-4-carbon, billed to OpenRouter credits",
+  "behavesAs": "claude-opus-4-8"
 }
 ```
 
@@ -215,6 +243,24 @@ one mechanism, no duplicate pod row. In `~/.claude/settings.json`:
         "behavesAs": "claude-sonnet-4-6"
       },
       {
+        "model": "google/gemini-4-hydrogen[1m]",
+        "label": "Gemini 4 Hydrogen (OpenRouter)",
+        "description": "google/gemini-4-hydrogen, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
+        "model": "google/gemini-4-neon[1m]",
+        "label": "Gemini 4 Neon (OpenRouter)",
+        "description": "google/gemini-4-neon, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
+        "model": "google/gemini-4-carbon[1m]",
+        "label": "Gemini 4 Carbon (OpenRouter)",
+        "description": "google/gemini-4-carbon, billed to OpenRouter credits",
+        "behavesAs": "claude-opus-4-8"
+      },
+      {
         "model": "deepseek-v4-pro",
         "label": "DeepSeek V4 Pro (pod)",
         "description": "Self-hosted DeepSeek V4 Pro",
@@ -235,16 +281,16 @@ whose model its catalog does not know, and it knows none of these; naming a
 model it does know lends that model's client-side handling — prompt profile,
 capability and effort defaults. It changes neither the label nor the model ID
 sent, so the router still sees `deepseek/deepseek-v4.1-flash`,
-`google/gemini-3.8-flash` and `deepseek-v4-pro`. The Claude models chosen
+`google/gemini-4-carbon`, `deepseek-v4-pro` and so on. The Claude models chosen
 mirror DeepSeek's own mapping, where `claude-sonnet*` means Flash and
-`claude-opus*` means V4 Pro; Gemini Flash is the same tier, so it gets Sonnet
-too.
+`claude-opus*` means V4 Pro. Gemini Flash, Hydrogen and Neon get Sonnet;
+Carbon, a frontier model, gets Opus.
 
 Without it the row is simply absent, with nothing printed to say why — and a
 model that has no row is still reachable with `--model`, which makes the gap
 easy to miss.
 
-`[1m]` claims the 1,048,576-token window both Flash models have on OpenRouter;
+`[1m]` claims the 1,048,576-token window every OpenRouter model here has;
 Claude Code strips the suffix
 before the ID goes upstream. Do not copy it to the pod row: the pod is a vLLM
 started with `--max-model-len 393216`, so claiming 1M there would overrun the
@@ -265,6 +311,9 @@ check.
 ```bash
 claude -p "Reply with exactly: deepseek-ok" --model deepseek/deepseek-v4.1-flash
 claude -p "Reply with exactly: gemini-ok" --model google/gemini-3.8-flash
+claude -p "Reply with exactly: hydrogen-ok" --model google/gemini-4-hydrogen
+claude -p "Reply with exactly: neon-ok" --model google/gemini-4-neon
+claude -p "Reply with exactly: carbon-ok" --model google/gemini-4-carbon
 claude -p "Reply with exactly: pod-ok" --model deepseek-v4-pro
 claude -p "Reply with exactly: anthropic-ok" --model sonnet
 ```
@@ -274,6 +323,9 @@ The router prints one line per request, so you can see where each went:
 ```
 deepseek/deepseek-v4.1-flash -> openrouter 200 1631ms
 google/gemini-3.8-flash -> openrouter 200 1187ms
+google/gemini-4-hydrogen -> openrouter 200 1402ms
+google/gemini-4-neon -> openrouter 200 1655ms
+google/gemini-4-carbon -> openrouter 200 2310ms
 deepseek-v4-pro -> pod 200 2067ms
 claude-sonnet-5 -> anthropic 200 1438ms
 ```
@@ -286,7 +338,9 @@ you pin one on the model's OpenRouter page.
 
 **Which to pick.** DeepSeek Flash costs a fraction of everything else here, so
 it is the better default for long sessions. Gemini is the second opinion: a different
-vendor's model, useful when DeepSeek is slow or stuck on a problem.
+vendor's model, useful when DeepSeek is slow or stuck on a problem. Start with
+Gemini Flash; step up to Hydrogen, then Neon, then Carbon as the problem gets
+harder, since each costs more than the last.
 
 **Not a supported configuration.** OpenRouter's own Claude Code guide says the
 integration is "only guaranteed to work with the Anthropic first-party provider"
@@ -295,8 +349,8 @@ It does work; it is just not a promise anyone has made. When something behaves
 strangely, try another model, and the pod remains the route to trust.
 
 **Subagents.** `CLAUDE_CODE_SUBAGENT_MODEL` accepts
-`deepseek/deepseek-v4.1-flash` or `google/gemini-3.8-flash` like any other
-name, but subagents are the
+any of the OpenRouter model IDs (for example `deepseek/deepseek-v4.1-flash`)
+like any other name, but subagents are the
 high-volume path and the pod is already paid for. Keep them on `deepseek-v4-pro`
 unless the pod is down.
 

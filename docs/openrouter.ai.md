@@ -7,14 +7,16 @@ picker. They sit next to the pod's `deepseek-v4-pro` and the Claude models, so
 one Claude Code session can switch between them without restarting.
 
 The Alliance recommends the Flash-tier models for day-to-day work: they are
-fast and cheap. Auto mode's safety checks also run through OpenRouter, on Claude
-Haiku, which needs no picker row of its own. Every model OpenRouter offers is
+fast and cheap. Google's Gemini 4 models (Hydrogen, Neon, Carbon) are there
+for harder problems, at a higher price. Expect the list to grow as better
+models appear. Auto mode's safety checks also run through OpenRouter, on
+Claude Haiku, which needs no picker row of its own. Every model OpenRouter offers is
 listed at [openrouter.ai/models](https://openrouter.ai/models).
 
 You need the working router from
 [ARCHITECTING-AND-SUBAGENTS.md](ARCHITECTING-AND-SUBAGENTS.md) first.
 
-Unlike the pod, this model is somebody else's service, billed per token against
+Unlike the pod, these models are somebody else's service, billed per token against
 OpenRouter credits that only you (or your organization) hold.
 
 ## Why OpenRouter
@@ -119,6 +121,24 @@ Put this in `~/.claude/settings.json`. It must be this file, not a project's
         "behavesAs": "claude-sonnet-4-6"
       },
       {
+        "model": "google/gemini-4-hydrogen[1m]",
+        "label": "Gemini 4 Hydrogen (OpenRouter)",
+        "description": "google/gemini-4-hydrogen, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
+        "model": "google/gemini-4-neon[1m]",
+        "label": "Gemini 4 Neon (OpenRouter)",
+        "description": "google/gemini-4-neon, billed to OpenRouter credits",
+        "behavesAs": "claude-sonnet-4-6"
+      },
+      {
+        "model": "google/gemini-4-carbon[1m]",
+        "label": "Gemini 4 Carbon (OpenRouter)",
+        "description": "google/gemini-4-carbon, billed to OpenRouter credits",
+        "behavesAs": "claude-opus-4-8"
+      },
+      {
         "model": "deepseek-v4-pro",
         "label": "DeepSeek V4 Pro (pod)",
         "description": "Self-hosted DeepSeek V4 Pro",
@@ -150,6 +170,9 @@ To test every route from a terminal:
 ```bash
 claude -p "Reply with exactly: deepseek-ok" --model deepseek/deepseek-v4.1-flash
 claude -p "Reply with exactly: gemini-ok" --model google/gemini-3.8-flash
+claude -p "Reply with exactly: hydrogen-ok" --model google/gemini-4-hydrogen
+claude -p "Reply with exactly: neon-ok" --model google/gemini-4-neon
+claude -p "Reply with exactly: carbon-ok" --model google/gemini-4-carbon
 claude -p "Reply with exactly: pod-ok" --model deepseek-v4-pro
 claude -p "Reply with exactly: anthropic-ok" --model sonnet
 ```
@@ -157,12 +180,15 @@ claude -p "Reply with exactly: anthropic-ok" --model sonnet
 Each should print its `-ok` reply. To see where each request went:
 
 ```bash
-journalctl --user -u claude-router -n 4 --no-pager
+journalctl --user -u claude-router -n 7 --no-pager
 ```
 
 ```
 deepseek/deepseek-v4.1-flash -> openrouter 200 1631ms
 google/gemini-3.8-flash -> openrouter 200 1187ms
+google/gemini-4-hydrogen -> openrouter 200 1402ms
+google/gemini-4-neon -> openrouter 200 1655ms
+google/gemini-4-carbon -> openrouter 200 2310ms
 deepseek-v4-pro -> pod 200 2067ms
 claude-sonnet-5 -> anthropic 200 1438ms
 ```
@@ -175,13 +201,14 @@ If the row is missing from `/model`, check your Claude Code version and that
 - Keep subagents (`CLAUDE_CODE_SUBAGENT_MODEL`) on the pod, which is already
   paid for. Use OpenRouter for them only when the pod is down.
 - Prices differ a lot: per million tokens, about $0.05 in / $0.48 out for
-  DeepSeek Flash, $0.83 / $4.12 for Gemini Flash, and $0.10 / $0.50 for the
-  Claude Haiku that runs the auto mode checks (December 2026). Prefer DeepSeek
-  for long sessions.
+  DeepSeek Flash, $0.83 / $4.12 for Gemini Flash, $1.50 / $7.50 for Gemini 4
+  Hydrogen, $3 / $15 for Gemini 4 Neon, $4 / $20 for Gemini 4 Carbon, and
+  $0.10 / $0.50 for the Claude Haiku that runs the auto mode checks (December
+  2026). Prefer DeepSeek for long sessions.
 - If something behaves strangely on OpenRouter, switch to another model there
   or back to the pod.
-- To add another OpenRouter model later, add its vendor prefix to `models`
-  (e.g. `qwen/*`) and give it a picker row.
+- To add another OpenRouter model later, give it a picker row. If it is from
+  a new vendor, also add its vendor prefix to `models` (e.g. `qwen/*`).
 - Spending is shown at [openrouter.ai/activity](https://openrouter.ai/activity),
   not in your Claude subscription.
 
