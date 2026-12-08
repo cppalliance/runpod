@@ -28,6 +28,10 @@
 # Safe to run again: it offers the values already in config.json as defaults,
 # and files that would not change are left alone.
 #
+# PATH: if the install directory is not on PATH, the script offers (as its last
+# step) to add it to your shell's startup file, or prints the line to add
+# yourself. When it is already on PATH, nothing is printed.
+#
 # Subagents on the pod (off by default):
 #   SUBAGENTS_ON_POD=1 bash docs/scripts/claude-code-setup.sh
 # also sets CLAUDE_CODE_SUBAGENT_MODEL=deepseek-v4-pro and writes the Explore and
@@ -218,6 +222,7 @@ NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 (( NODE_MAJOR >= MIN_NODE_MAJOR )) || die "Node.js $MIN_NODE_MAJOR+ is required; $NODE_BIN is $(node --version)."
 ok "Node.js $(node --version) at $NODE_BIN"
 
+PATH_AT_START=$PATH   # what this terminal has, before we add the install dir
 export PATH="$HOME/.local/bin:$PATH"   # where the Claude Code installer puts claude
 if ! command -v claude >/dev/null; then
   warn "Claude Code is not installed."
@@ -229,6 +234,8 @@ if ! command -v claude >/dev/null; then
     die "Claude Code is required. Install it and run this script again."
   fi
 fi
+CLAUDE_BIN="$(command -v claude)"
+BIN_DIR="$(dirname "$CLAUDE_BIN")"
 CLAUDE_VERSION="$(claude --version 2>/dev/null | awk '{print $1}')"
 if version_ge "$CLAUDE_VERSION" "$MIN_CLAUDE_VERSION"; then
   ok "Claude Code $CLAUDE_VERSION"
@@ -764,3 +771,25 @@ cat <<EOF
     Router logs:         ${LOGS_CMD:-(run the router in a terminal)}
     OpenRouter spending: https://openrouter.ai/activity
 EOF
+
+# If the install dir was not on PATH when we started, a new terminal may not
+# find the binary. Offer to persist it; stay quiet if it is already there.
+if [[ -n ${BIN_DIR:-} && ":$PATH_AT_START:" != *":$BIN_DIR:"* ]]; then
+  sh=${SHELL:-/bin/bash}
+  case ${sh##*/} in
+    zsh)  profile=$HOME/.zshrc;                   line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+    fish) profile=$HOME/.config/fish/config.fish; line="fish_add_path \"$BIN_DIR\"" ;;
+    bash) profile=$HOME/.bashrc;                  line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+    *)    profile=$HOME/.profile;                 line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+  esac
+  if ! grep -Fq "$BIN_DIR" "$profile" 2>/dev/null; then
+    printf '\n    %s!%s %s is not on PATH in a new terminal.\n' "$Y" "$N" "$BIN_DIR"
+    if ask_yn "Add it to $profile now?" N; then
+      mkdir -p "$(dirname "$profile")" 2>/dev/null || true
+      printf '\n# added by %s\n%s\n' "$(basename "$0")" "$line" >>"$profile" \
+        && info "Added to $profile. Open a new terminal to pick it up."
+    else
+      printf '    To fix it yourself, add this line to %s:\n\n        %s\n' "$profile" "$line"
+    fi
+  fi
+fi

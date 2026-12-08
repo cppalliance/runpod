@@ -19,6 +19,10 @@
 # installs OpenCode V2 if it is missing, starts the router as a service, and
 # registers the pod's Brave MCP server.
 #
+# PATH: if the install directory is not on PATH, the script offers (as its last
+# step) to add it to your shell's startup file, or prints the line to add
+# yourself. When it is already on PATH, nothing is printed.
+#
 # Auto mode. Claude Code reviews tool calls with a classifier model. opencode's
 # native --auto only approves everything that is not denied, so this script uses
 # the community plugin jdjkelly/opencode-auto-approve instead: every allowed
@@ -44,6 +48,7 @@
 #   OPENCODE_PLUGIN_REF  plugin to install (default github:jdjkelly/opencode-auto-approve)
 #   JUDGE_MODEL_ID        classifier model (default deepseek/deepseek-v4.1-flash)
 #   JUDGE2_MODEL_ID       second-stage classifier (default google/gemini-4-carbon)
+#   AUTO_APPROVE_LOG      mirror classifier decisions to this file (off by default)
 #
 # Requires: bash, curl, Node.js 18+, Linux (systemd) or macOS.
 
@@ -61,6 +66,7 @@ SUBAGENTS_ON_POD="${SUBAGENTS_ON_POD:-0}"   # 1 = send subagents to the pod (see
 OPENCODE_PLUGIN_REF="${OPENCODE_PLUGIN_REF:-github:jdjkelly/opencode-auto-approve}"
 JUDGE_MODEL_ID="${JUDGE_MODEL_ID:-deepseek/deepseek-v4.1-flash}"
 JUDGE2_MODEL_ID="${JUDGE2_MODEL_ID:-google/gemini-4-carbon}"
+AUTO_APPROVE_LOG="${AUTO_APPROVE_LOG:-}"   # decision log path; empty = off (edit to enable)
 DEFAULT_MODEL="claude-router/deepseek/deepseek-v4.1-flash"
 PROVIDER_ID="claude-router"
 MIN_NODE_MAJOR=18
@@ -232,6 +238,7 @@ NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 (( NODE_MAJOR >= MIN_NODE_MAJOR )) || die "Node.js $MIN_NODE_MAJOR+ is required; $NODE_BIN is $(node --version)."
 ok "Node.js $(node --version) at $NODE_BIN"
 
+PATH_AT_START=$PATH   # what this terminal has, before we add the install dir
 # Where the opencode installer and npm put binaries.
 export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
 if command -v npm >/dev/null 2>&1; then
@@ -285,6 +292,7 @@ fi
 
 [[ -n $OC_BIN ]] || die "could not install OpenCode $MIN_OPENCODE_VERSION+. Install it from https://opencode.ai and run this script again."
 ok "OpenCode $OC_VERSION at $OC_BIN"
+BIN_DIR="$(dirname "$OC_BIN")"
 
 # The global config opencode reads: prefer an existing .jsonc over .json.
 OC_CONFIG=""
@@ -743,6 +751,20 @@ process.stdout.write(JSON.stringify(c, null, 2) + "\n");
 ' > "$TMP/auto-approve.json"
 install_file "$TMP/auto-approve.json" "$OC_DIR/auto-approve.json" 600
 
+# Optional: mirror the classifier's decisions to a file. The plugin reads
+# AUTO_APPROVE_LOG from the server's environment, so this sets it on the shared
+# background service (one restart) rather than in the current shell.
+if [[ -n ${AUTO_APPROVE_LOG:-} ]]; then
+  if [[ "$("$OC_BIN" service get env AUTO_APPROVE_LOG 2>/dev/null || true)" == "$AUTO_APPROVE_LOG" ]]; then
+    info "Decision log already set: $AUTO_APPROVE_LOG"
+  elif "$OC_BIN" service set env AUTO_APPROVE_LOG "$AUTO_APPROVE_LOG" >/dev/null 2>&1; then
+    ok "Decision log: $AUTO_APPROVE_LOG (server restarted to pick it up)"
+  else
+    warn "Could not set AUTO_APPROVE_LOG on the shared server. Run this as your user:"
+    info "  opencode service set env AUTO_APPROVE_LOG $AUTO_APPROVE_LOG"
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 # 8. Subagents on the pod (only with SUBAGENTS_ON_POD=1)
 # ---------------------------------------------------------------------------
@@ -860,3 +882,25 @@ cat <<EOF
     Router logs:         ${LOGS_CMD:-(run the router in a terminal)}
     OpenRouter spending: https://openrouter.ai/activity
 EOF
+
+# If the install dir was not on PATH when we started, a new terminal may not
+# find the binary. Offer to persist it; stay quiet if it is already there.
+if [[ -n ${BIN_DIR:-} && ":$PATH_AT_START:" != *":$BIN_DIR:"* ]]; then
+  sh=${SHELL:-/bin/bash}
+  case ${sh##*/} in
+    zsh)  profile=$HOME/.zshrc;                   line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+    fish) profile=$HOME/.config/fish/config.fish; line="fish_add_path \"$BIN_DIR\"" ;;
+    bash) profile=$HOME/.bashrc;                  line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+    *)    profile=$HOME/.profile;                 line="export PATH=\"$BIN_DIR:\$PATH\"" ;;
+  esac
+  if ! grep -Fq "$BIN_DIR" "$profile" 2>/dev/null; then
+    printf '\n    %s!%s %s is not on PATH in a new terminal.\n' "$Y" "$N" "$BIN_DIR"
+    if ask_yn "Add it to $profile now?" N; then
+      mkdir -p "$(dirname "$profile")" 2>/dev/null || true
+      printf '\n# added by %s\n%s\n' "$(basename "$0")" "$line" >>"$profile" \
+        && info "Added to $profile. Open a new terminal to pick it up."
+    else
+      printf '    To fix it yourself, add this line to %s:\n\n        %s\n' "$profile" "$line"
+    fi
+  fi
+fi
